@@ -1,0 +1,81 @@
+<?xml version="1.0" ?>
+<!-- Blocked direct path: a wall straight on the A->B segment.
+     The robot must detour around safe corridors. -->
+<sdf version="1.6">
+  <world name="blocked">
+    <!-- ===== Systèmes Gazebo Harmonic obligatoires ===== -->
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <plugin filename="gz-sim-navsat-system" name="gz::sim::systems::NavSat"/>
+    <plugin filename="gz-sim-contact-system" name="gz::sim::systems::Contact"/>
+
+    <physics name="default_physics" default="0" type="ode">
+      <max_step_size>0.001</max_step_size><real_time_factor>1</real_time_factor>
+      <real_time_update_rate>1000</real_time_update_rate>
+    </physics>
+
+    <!-- Ambiance globale : ambient, ciel, ombres (B.1) - scénario obstacle -->
+    <scene>
+      <ambient>0.40 0.40 0.45 1</ambient>
+      <background>0.70 0.85 1.00 1</background>
+      <sky></sky>
+      <shadows>true</shadows>
+    </scene>
+
+    <!-- Lumière d'appoint bleutée (B.1) -->
+    <light name="fill" type="directional">
+      <cast_shadows>false</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.25 0.30 0.45 1</diffuse>
+      <specular>0.05 0.05 0.10 1</specular>
+      <direction>0.5 -0.1 -0.3</direction>
+    </light>
+
+    <!-- Lumière directionnelle (remplace model://sun) -->
+    <light name="sun" type="directional">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+      <attenuation><range>1000</range><constant>0.9</constant><linear>0.01</linear><quadratic>0.001</quadratic></attenuation>
+    </light>
+
+    <!-- Sol plan (remplace model://ground_plane) -->
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>200 200</size></plane></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>200 200</size></plane></geometry>
+          <material><ambient>0.35 0.35 0.32 1</ambient><diffuse>0.50 0.50 0.45 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Long wall blocking the diagonal A->B -->
+    <model name="block_wall"><static>true</static><pose>0 0 0.75 0 0 -0.78539</pose>
+      <link name="l"><collision name="c"><geometry><box><size>10 0.5 1.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>10 0.5 1.5</size></box></geometry>
+          <material><ambient>0.7 0.2 0.2 1</ambient></material></visual></link></model>
+
+    <!-- Small openings forcing a detour - none, full block forces large detour -->
+
+    <model name="point_a"><static>true</static><pose>-8 -8 0.05 0 0 0</pose>
+      <link name="l"><visual name="v"><geometry><cylinder><radius>0.4</radius><length>0.1</length></cylinder></geometry>
+        <material><ambient>0.0 0.8 0.0 1</ambient></material></visual></link></model>
+    <model name="point_b"><static>true</static><pose>8 8 0.05 0 0 0</pose>
+      <link name="l"><visual name="v"><geometry><cylinder><radius>0.4</radius><length>0.1</length></cylinder></geometry>
+        <material><ambient>0.8 0.1 0.1 1</ambient></material></visual></link></model>
+
+    <gui><camera name="user_camera"><pose>-15 -15 12 0 0.6 0.78</pose></camera></gui>
+  </world>
+</sdf>

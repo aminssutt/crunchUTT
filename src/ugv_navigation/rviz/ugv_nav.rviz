@@ -1,0 +1,162 @@
+Panels:
+  - Class: rviz_common/Displays
+    Help Height: 0
+    Name: Displays
+    Property Tree Widget:
+      Expanded:
+        - /Global Options1
+        - /TF1
+      Splitter Ratio: 0.5
+    Tree Height: 600
+  - Class: rviz_common/Selection
+    Name: Selection
+  - Class: rviz_common/Tool Properties
+    Name: Tool Properties
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Alpha: 0.5
+      Cell Size: 1
+      Class: rviz_default_plugins/Grid
+      Color: 160; 160; 164
+      Enabled: true
+      Line Style:
+        Line Width: 0.03
+        Value: Lines
+      Name: Grid
+      Normal Cell Count: 0
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0
+      Plane: XY
+      Plane Cell Count: 40
+      Reference Frame: <Fixed Frame>
+      Value: true
+
+    - Class: rviz_default_plugins/RobotModel
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+      Enabled: true
+      Name: RobotModel
+      Visual Enabled: true
+      Collision Enabled: false
+
+    - Class: rviz_default_plugins/TF
+      Enabled: true
+      Name: TF
+      Show Names: false
+      Show Axes: true
+      Show Arrows: false
+      Frame Timeout: 30
+      Frames:
+        All Enabled: false
+        base_footprint: { Value: true }
+        base_link:      { Value: true }
+        map:            { Value: true }
+        odom:           { Value: true }
+        lidar_link:     { Value: true }
+
+    - Class: rviz_default_plugins/LaserScan
+      Topic:
+        Value: /scan
+      Enabled: true
+      Name: LiDAR
+      Size (Pixels): 3
+      Size (m): 0.05
+      Style: Flat Squares
+      Color: 0; 255; 255
+      Color Transformer: FlatColor
+
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Carte de Traversabilité
+      Topic:
+        Value: /traversability_grid
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+      Alpha: 0.65
+      Color Scheme: costmap
+      Draw Behind: true
+
+    - Class: rviz_default_plugins/Map
+      Enabled: false
+      Name: Carte de Risque
+      Topic:
+        Value: /risk_map
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+      Alpha: 0.55
+      Color Scheme: costmap
+
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Costmap Global Nav2
+      Topic:
+        Value: /global_costmap/costmap
+      Alpha: 0.4
+      Color Scheme: costmap
+
+    - Class: rviz_default_plugins/Map
+      Enabled: true
+      Name: Costmap Local Nav2
+      Topic:
+        Value: /local_costmap/costmap
+      Alpha: 0.5
+      Color Scheme: costmap
+
+    - Class: rviz_default_plugins/Path
+      Enabled: true
+      Name: Chemin Planifié (Global)
+      Topic:
+        Value: /plan
+      Color: 25; 255; 0
+      Line Style: Lines
+      Line Width: 0.05
+
+    - Class: rviz_default_plugins/Path
+      Enabled: true
+      Name: Chemin Local (DWB)
+      Topic:
+        Value: /local_plan
+      Color: 255; 200; 0
+      Line Width: 0.04
+
+    - Class: rviz_default_plugins/Pose
+      Enabled: true
+      Name: Objectif (Point B)
+      Topic:
+        Value: /goal_pose
+      Color: 255; 25; 0
+
+  Global Options:
+    Background Color: 30; 30; 30
+    Fixed Frame: map
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/SetInitialPose
+      Topic:
+        Value: /initialpose
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /goal_pose
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 35
+      Focal Point: { X: 0, Y: 0, Z: 0 }
+      Name: Current View
+      Near Clip Distance: 0.01
+      Pitch: 0.95
+      Target Frame: map
+      Yaw: 0.78
+Window Geometry:
+  Height: 900
+  Width: 1600

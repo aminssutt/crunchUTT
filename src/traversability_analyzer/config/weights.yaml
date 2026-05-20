@@ -1,0 +1,17 @@
+traversability_analyzer:
+  ros__parameters:
+    grid_size_m: 40.0
+    resolution: 0.25
+    payload_kg: 1000.0
+    vehicle_mass_kg: 250.0
+    max_safe_slope_deg: 18.0
+    frame_id: map
+    publish_period_s: 0.5
+    # Poids de la fonction de coût
+    w_slope: 0.20
+    w_rough: 0.15
+    w_obstacle: 0.30
+    w_stability: 0.15
+    w_energy: 0.10
+    w_safety: 0.10
+    scenario: easy_terrain

@@ -1,0 +1,49 @@
+# ROS 2 / colcon generated folders
+build/
+install/
+log/
+
+# Runtime data
+ugv_runs/
+rosbag2_*/
+*.db3
+*.mcap
+*.bag
+ugv_runtime_*.json
+ugv_runtime_*.world
+
+# Python caches and test artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local environments
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+env/
+
+# IDE and OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.orig
+
+# Large local media / captures
+*.mp4
+*.avi
+*.mov
+*.pcap

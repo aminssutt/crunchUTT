@@ -1,0 +1,816 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Modele Xacro du UGV tout-terrain.
+  Plateforme skid-steer 4 roues concue pour le transport autonome
+  d'une charge utile jusqu'a 1000 kg. Capteurs : LiDAR 2D/3D, IMU,
+  GPS, odometrie des roues.
+  Cible : Gazebo Harmonic (gz sim) + ROS 2 Jazzy via ros_gz_bridge.
+-->
+<robot name="offroad_ugv" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ============== PARAMETERS ============== -->
+  <xacro:property name="base_length"  value="1.40"/>
+  <xacro:property name="base_width"   value="0.90"/>
+  <xacro:property name="base_height"  value="0.35"/>
+  <xacro:property name="base_mass"    value="180.0"/>
+
+  <xacro:property name="wheel_radius" value="0.25"/>
+  <xacro:property name="wheel_width"  value="0.20"/>
+  <xacro:property name="wheel_mass"   value="15.0"/>
+  <xacro:property name="wheel_xoff"   value="0.50"/>
+  <xacro:property name="wheel_yoff"   value="0.50"/>
+
+  <xacro:property name="payload_length" value="1.20"/>
+  <xacro:property name="payload_width"  value="0.80"/>
+  <xacro:property name="payload_height" value="0.10"/>
+  <xacro:property name="payload_mass"   value="200.0"/>  <!-- masse physique réduite pour la démo skid-steer ; le coût logiciel reste paramétrable via payload_kg -->
+
+
+  <!-- ============== MATERIALS ============== -->
+  <material name="orange"><color rgba="0.95 0.45 0.05 1.0"/></material>
+  <material name="black"><color rgba="0.05 0.05 0.05 1.0"/></material>
+  <material name="grey"><color rgba="0.4 0.4 0.4 1.0"/></material>
+  <material name="blue"><color rgba="0.1 0.3 0.9 1.0"/></material>
+  <material name="green"><color rgba="0.1 0.7 0.2 1.0"/></material>
+  <!-- Habillage (B.5) : couleurs feux + carrosserie -->
+  <material name="bumper_black"><color rgba="0.08 0.08 0.08 1.0"/></material>
+  <material name="headlight_yellow"><color rgba="1.0 0.92 0.30 1.0"/></material>
+  <material name="taillight_red"><color rgba="0.85 0.05 0.05 1.0"/></material>
+  <material name="reflective_white"><color rgba="0.95 0.95 0.95 1.0"/></material>
+  <material name="wood_brown"><color rgba="0.55 0.35 0.18 1.0"/></material>
+  <material name="wood_brown_dark"><color rgba="0.42 0.26 0.12 1.0"/></material>
+
+  <!-- ============== INERTIA MACROS ============== -->
+  <xacro:macro name="box_inertia" params="m x y z">
+    <inertial>
+      <mass value="${m}"/>
+      <inertia
+        ixx="${m*(y*y+z*z)/12.0}" iyy="${m*(x*x+z*z)/12.0}" izz="${m*(x*x+y*y)/12.0}"
+        ixy="0.0" ixz="0.0" iyz="0.0"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="cyl_inertia" params="m r l">
+    <inertial>
+      <mass value="${m}"/>
+      <inertia
+        ixx="${m*(3*r*r+l*l)/12.0}" iyy="${m*(3*r*r+l*l)/12.0}" izz="${m*r*r/2.0}"
+        ixy="0.0" ixz="0.0" iyz="0.0"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="sphere_inertia" params="m r">
+    <inertial>
+      <mass value="${m}"/>
+      <inertia
+        ixx="${2.0*m*r*r/5.0}" iyy="${2.0*m*r*r/5.0}" izz="${2.0*m*r*r/5.0}"
+        ixy="0.0" ixz="0.0" iyz="0.0"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- ============== BASE FOOTPRINT ============== -->
+  <link name="base_footprint"/>
+
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ============== CHASSIS ============== -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 ${base_height/2.0}" rpy="0 0 0"/>
+      <geometry><box size="${base_length} ${base_width} ${base_height}"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${base_height/2.0}" rpy="0 0 0"/>
+      <geometry><box size="${base_length} ${base_width} ${base_height}"/></geometry>
+    </collision>
+    <xacro:box_inertia m="${base_mass}" x="${base_length}" y="${base_width}" z="${base_height}"/>
+  </link>
+
+  <!-- ============== PAYLOAD PLATFORM ============== -->
+  <link name="payload_platform">
+    <visual>
+      <origin xyz="0 0 ${payload_height/2.0}" rpy="0 0 0"/>
+      <geometry><box size="${payload_length} ${payload_width} ${payload_height}"/></geometry>
+      <material name="grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${payload_height/2.0}" rpy="0 0 0"/>
+      <geometry><box size="${payload_length} ${payload_width} ${payload_height}"/></geometry>
+    </collision>
+    <xacro:box_inertia m="${payload_mass}" x="${payload_length}" y="${payload_width}" z="${payload_height}"/>
+  </link>
+
+  <joint name="payload_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="payload_platform"/>
+    <origin xyz="0 0 ${base_height + 0.02}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ============== WHEEL MACRO ============== -->
+  <xacro:macro name="wheel" params="prefix x y">
+    <link name="${prefix}_wheel">
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        <material name="black"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+      </collision>
+      <xacro:cyl_inertia m="${wheel_mass}" r="${wheel_radius}" l="${wheel_width}"/>
+    </link>
+
+    <joint name="${prefix}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${prefix}_wheel"/>
+      <origin xyz="${x} ${y} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.2" friction="0.1"/>
+      <limit effort="200" velocity="20"/>
+    </joint>
+
+  </xacro:macro>
+
+  <xacro:wheel prefix="front_left"  x="${wheel_xoff}"  y="${wheel_yoff}"/>
+  <xacro:wheel prefix="front_right" x="${wheel_xoff}"  y="${-wheel_yoff}"/>
+  <xacro:wheel prefix="rear_left"   x="${-wheel_xoff}" y="${wheel_yoff}"/>
+  <xacro:wheel prefix="rear_right"  x="${-wheel_xoff}" y="${-wheel_yoff}"/>
+
+  <!-- Friction haute sur les roues avant motrices -->
+  <gazebo reference="front_left_wheel">
+    <mu1>1.5</mu1><mu2>1.5</mu2><kp>1e7</kp><kd>1.0</kd>
+  </gazebo>
+  <gazebo reference="front_right_wheel">
+    <mu1>1.5</mu1><mu2>1.5</mu2><kp>1e7</kp><kd>1.0</kd>
+  </gazebo>
+  <!-- Roues arrière : friction faible pour ne pas bloquer la rotation skid-steer -->
+  <gazebo reference="rear_left_wheel">
+    <mu1>0.05</mu1><mu2>0.05</mu2><kp>1e7</kp><kd>1.0</kd>
+  </gazebo>
+  <gazebo reference="rear_right_wheel">
+    <mu1>0.05</mu1><mu2>0.05</mu2><kp>1e7</kp><kd>1.0</kd>
+  </gazebo>
+
+  <!-- ============== MÂT LIDAR PRINCIPAL (centre, ~1.0 m au-dessus plateforme) ============== -->
+  <!--
+    Mât rigide central de 1.0 m, dégagé 360°. Il porte :
+      * lidar_main_link (LiDAR 3D 16 couches) au sommet
+      * camera_front_link (caméra frontale) en haut, pointée vers le bas
+    Position : centre du véhicule (x=0), sur la plateforme.
+  -->
+  <xacro:property name="mast_length" value="1.00"/>
+  <link name="lidar_mast">
+    <visual>
+      <origin xyz="0 0 ${mast_length/2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.03" length="${mast_length}"/></geometry>
+      <material name="grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${mast_length/2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.03" length="${mast_length}"/></geometry>
+    </collision>
+    <xacro:cyl_inertia m="2.0" r="0.03" l="${mast_length}"/>
+  </link>
+
+  <joint name="lidar_mast_joint" type="fixed">
+    <parent link="payload_platform"/>
+    <child link="lidar_mast"/>
+    <!-- Centre du véhicule (x=0), sur la plateforme -->
+    <origin xyz="0 0 ${payload_height}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- LiDAR 3D principal : 16 couches verticales, 360° horizontal -->
+  <link name="lidar_main_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.05" length="0.10"/></geometry>
+      <material name="blue"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="0.05" length="0.10"/></geometry>
+    </collision>
+    <xacro:cyl_inertia m="0.3" r="0.05" l="0.10"/>
+  </link>
+
+  <joint name="lidar_main_joint" type="fixed">
+    <parent link="lidar_mast"/>
+    <child link="lidar_main_link"/>
+    <!-- Sommet du mât : ~1.0 m au-dessus plateforme + petite garde -->
+    <origin xyz="0 0 ${mast_length + 0.05}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ============== LIDARS SÉCURITÉ AVANT / ARRIÈRE (2D, court range) ============== -->
+  <!-- Capteurs anti-collision bas niveau, ~0.10 m du sol. -->
+  <link name="lidar_front_link">
+    <visual>
+      <geometry><cylinder radius="0.04" length="0.05"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision><geometry><cylinder radius="0.04" length="0.05"/></geometry></collision>
+    <xacro:cyl_inertia m="0.15" r="0.04" l="0.05"/>
+  </link>
+  <joint name="lidar_front_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_front_link"/>
+    <!-- Avant du châssis, ~0.10 m du sol (z = 0.10 - wheel_radius = -0.15 par rapport à base_link) -->
+    <origin xyz="${base_length/2 - 0.02} 0 ${0.10 - wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="lidar_rear_link">
+    <visual>
+      <geometry><cylinder radius="0.04" length="0.05"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision><geometry><cylinder radius="0.04" length="0.05"/></geometry></collision>
+    <xacro:cyl_inertia m="0.15" r="0.04" l="0.05"/>
+  </link>
+  <joint name="lidar_rear_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_rear_link"/>
+    <!-- Arrière, retourné 180° (yaw = pi) pour pointer vers l'arrière -->
+    <origin xyz="${-base_length/2 + 0.02} 0 ${0.10 - wheel_radius}" rpy="0 0 ${pi}"/>
+  </joint>
+
+  <!-- ============== CAMÉRAS (frontale + latérales gauche/droite) ============== -->
+  <!-- Caméra frontale : au sommet du mât, pointe légèrement vers le bas (pitch +0.20 rad). -->
+  <link name="camera_front_link">
+    <visual>
+      <geometry><box size="0.04 0.06 0.04"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision><geometry><box size="0.04 0.06 0.04"/></geometry></collision>
+    <xacro:box_inertia m="0.10" x="0.04" y="0.06" z="0.04"/>
+  </link>
+  <joint name="camera_front_joint" type="fixed">
+    <parent link="lidar_mast"/>
+    <child link="camera_front_link"/>
+    <!-- Décalée vers l'avant sur le sommet du mât, pitch vers le bas -->
+    <origin xyz="0.05 0 ${mast_length - 0.10}" rpy="0 0.20 0"/>
+  </joint>
+
+  <!-- Caméra latérale gauche -->
+  <link name="camera_left_link">
+    <visual>
+      <geometry><box size="0.04 0.06 0.04"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision><geometry><box size="0.04 0.06 0.04"/></geometry></collision>
+    <xacro:box_inertia m="0.10" x="0.04" y="0.06" z="0.04"/>
+  </link>
+  <joint name="camera_left_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_left_link"/>
+    <!-- Côté gauche du véhicule, à mi-hauteur du châssis, pointée perpendiculairement -->
+    <origin xyz="0 ${base_width/2} ${base_height*0.75}" rpy="0 0 ${pi/2}"/>
+  </joint>
+
+  <!-- Caméra latérale droite -->
+  <link name="camera_right_link">
+    <visual>
+      <geometry><box size="0.04 0.06 0.04"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision><geometry><box size="0.04 0.06 0.04"/></geometry></collision>
+    <xacro:box_inertia m="0.10" x="0.04" y="0.06" z="0.04"/>
+  </link>
+  <joint name="camera_right_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_right_link"/>
+    <origin xyz="0 ${-base_width/2} ${base_height*0.75}" rpy="0 0 ${-pi/2}"/>
+  </joint>
+
+  <!-- ============== COMPUTE BOX (visuel) ============== -->
+  <!-- Boîtier de calcul sur l'arrière de la plateforme, ne sert qu'au visuel. -->
+  <link name="compute_box_link">
+    <visual>
+      <geometry><box size="0.30 0.20 0.15"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision><geometry><box size="0.30 0.20 0.15"/></geometry></collision>
+    <xacro:box_inertia m="5.0" x="0.30" y="0.20" z="0.15"/>
+  </link>
+  <joint name="compute_box_joint" type="fixed">
+    <parent link="payload_platform"/>
+    <child link="compute_box_link"/>
+    <!-- Arrière de la plateforme, décalé pour ne pas chevaucher le mât central -->
+    <origin xyz="${-payload_length/2 + 0.20} 0 ${payload_height + 0.075}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ====================================================================
+       HABILLAGE / CARROSSERIE (B.5)
+       Éléments purement visuels (collisions triviales boîte 1 cm)
+       Bumpers, phares, feux arrière, bandes réfléchissantes, caisse de fret
+       ==================================================================== -->
+
+  <!-- Bumper avant : boîte noire 0.10 × 0.95 × 0.20 m -->
+  <link name="bumper_front_link">
+    <visual>
+      <geometry><box size="0.10 0.95 0.20"/></geometry>
+      <material name="bumper_black"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.10 0.95 0.20"/></geometry>
+    </collision>
+    <xacro:box_inertia m="3.0" x="0.10" y="0.95" z="0.20"/>
+  </link>
+  <joint name="bumper_front_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="bumper_front_link"/>
+    <!-- Devant le châssis, à mi-hauteur "haute" -->
+    <origin xyz="${base_length/2} 0 ${base_height/2 + 0.10}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Bumper arrière : même géométrie, symétrique -->
+  <link name="bumper_rear_link">
+    <visual>
+      <geometry><box size="0.10 0.95 0.20"/></geometry>
+      <material name="bumper_black"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.10 0.95 0.20"/></geometry>
+    </collision>
+    <xacro:box_inertia m="3.0" x="0.10" y="0.95" z="0.20"/>
+  </link>
+  <joint name="bumper_rear_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="bumper_rear_link"/>
+    <origin xyz="${-base_length/2} 0 ${base_height/2 + 0.10}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 2 phares avant : sphères jaunes Ø 0.06 m sur le bumper avant -->
+  <link name="headlight_left_link">
+    <visual>
+      <geometry><sphere radius="0.03"/></geometry>
+      <material name="headlight_yellow"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="0.03"/></geometry>
+    </collision>
+    <xacro:sphere_inertia m="0.05" r="0.03"/>
+  </link>
+  <joint name="headlight_left_joint" type="fixed">
+    <parent link="bumper_front_link"/>
+    <child link="headlight_left_link"/>
+    <!-- Coin haut-gauche du bumper avant (face avant +x, gauche +y, haut +z) -->
+    <origin xyz="0.05 0.35 0.10" rpy="0 0 0"/>
+  </joint>
+
+  <link name="headlight_right_link">
+    <visual>
+      <geometry><sphere radius="0.03"/></geometry>
+      <material name="headlight_yellow"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="0.03"/></geometry>
+    </collision>
+    <xacro:sphere_inertia m="0.05" r="0.03"/>
+  </link>
+  <joint name="headlight_right_joint" type="fixed">
+    <parent link="bumper_front_link"/>
+    <child link="headlight_right_link"/>
+    <origin xyz="0.05 -0.35 0.10" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 2 feux rouges arrière : sphères rouges Ø 0.06 m -->
+  <link name="taillight_left_link">
+    <visual>
+      <geometry><sphere radius="0.03"/></geometry>
+      <material name="taillight_red"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="0.03"/></geometry>
+    </collision>
+    <xacro:sphere_inertia m="0.05" r="0.03"/>
+  </link>
+  <joint name="taillight_left_joint" type="fixed">
+    <parent link="bumper_rear_link"/>
+    <child link="taillight_left_link"/>
+    <!-- Face arrière -x du bumper arrière -->
+    <origin xyz="-0.05 0.35 0.10" rpy="0 0 0"/>
+  </joint>
+
+  <link name="taillight_right_link">
+    <visual>
+      <geometry><sphere radius="0.03"/></geometry>
+      <material name="taillight_red"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="0.03"/></geometry>
+    </collision>
+    <xacro:sphere_inertia m="0.05" r="0.03"/>
+  </link>
+  <joint name="taillight_right_joint" type="fixed">
+    <parent link="bumper_rear_link"/>
+    <child link="taillight_right_link"/>
+    <origin xyz="-0.05 -0.35 0.10" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Bandes réfléchissantes latérales : boîtes blanches très fines -->
+  <!-- Gauche -->
+  <link name="stripe_left_link">
+    <visual>
+      <geometry><box size="${base_length*0.8} 0.005 0.05"/></geometry>
+      <material name="reflective_white"/>
+    </visual>
+    <collision>
+      <geometry><box size="${base_length*0.8} 0.005 0.05"/></geometry>
+    </collision>
+    <xacro:box_inertia m="0.4" x="${base_length*0.8}" y="0.005" z="0.05"/>
+  </link>
+  <joint name="stripe_left_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="stripe_left_link"/>
+    <origin xyz="0 ${base_width/2 + 0.003} ${base_height/2}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Droite -->
+  <link name="stripe_right_link">
+    <visual>
+      <geometry><box size="${base_length*0.8} 0.005 0.05"/></geometry>
+      <material name="reflective_white"/>
+    </visual>
+    <collision>
+      <geometry><box size="${base_length*0.8} 0.005 0.05"/></geometry>
+    </collision>
+    <xacro:box_inertia m="0.4" x="${base_length*0.8}" y="0.005" z="0.05"/>
+  </link>
+  <joint name="stripe_right_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="stripe_right_link"/>
+    <origin xyz="0 ${-base_width/2 - 0.003} ${base_height/2}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Caisse de fret bois : boîte marron 1.0 × 0.7 × 0.5 m + 3 planches frontales -->
+  <!-- Posée sur la plateforme : ne chevauche PAS le mât LiDAR (rayon 0.03 m
+       au centre) ; la caisse est décalée vers l'avant. -->
+  <link name="cargo_crate_link">
+    <visual>
+      <geometry><box size="1.0 0.7 0.5"/></geometry>
+      <material name="wood_brown"/>
+    </visual>
+    <collision>
+      <geometry><box size="1.0 0.7 0.5"/></geometry>
+    </collision>
+    <xacro:box_inertia m="30.0" x="1.0" y="0.7" z="0.5"/>
+  </link>
+  <joint name="cargo_crate_joint" type="fixed">
+    <parent link="payload_platform"/>
+    <child link="cargo_crate_link"/>
+    <!-- Décalée vers l'avant (~+0.30 m) pour libérer l'arrière au mât / compute_box.
+         Centre vertical à 0.25 m au-dessus de la plateforme. -->
+    <origin xyz="0.30 0 ${payload_height + 0.25}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Planches verticales sur la face avant de la caisse (effet bois) -->
+  <link name="cargo_plank_1_link">
+    <visual>
+      <geometry><box size="0.02 0.20 0.50"/></geometry>
+      <material name="wood_brown_dark"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.02 0.20 0.50"/></geometry>
+    </collision>
+    <xacro:box_inertia m="0.5" x="0.02" y="0.20" z="0.50"/>
+  </link>
+  <joint name="cargo_plank_1_joint" type="fixed">
+    <parent link="cargo_crate_link"/>
+    <child link="cargo_plank_1_link"/>
+    <!-- Face avant +x de la caisse, planche gauche -->
+    <origin xyz="0.51 0.22 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="cargo_plank_2_link">
+    <visual>
+      <geometry><box size="0.02 0.20 0.50"/></geometry>
+      <material name="wood_brown_dark"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.02 0.20 0.50"/></geometry>
+    </collision>
+    <xacro:box_inertia m="0.5" x="0.02" y="0.20" z="0.50"/>
+  </link>
+  <joint name="cargo_plank_2_joint" type="fixed">
+    <parent link="cargo_crate_link"/>
+    <child link="cargo_plank_2_link"/>
+    <origin xyz="0.51 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="cargo_plank_3_link">
+    <visual>
+      <geometry><box size="0.02 0.20 0.50"/></geometry>
+      <material name="wood_brown_dark"/>
+    </visual>
+    <collision>
+      <geometry><box size="0.02 0.20 0.50"/></geometry>
+    </collision>
+    <xacro:box_inertia m="0.5" x="0.02" y="0.20" z="0.50"/>
+  </link>
+  <joint name="cargo_plank_3_joint" type="fixed">
+    <parent link="cargo_crate_link"/>
+    <child link="cargo_plank_3_link"/>
+    <origin xyz="0.51 -0.22 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ============== IMU ============== -->
+  <link name="imu_link">
+    <visual>
+      <geometry><box size="0.05 0.05 0.02"/></geometry>
+      <material name="green"/>
+    </visual>
+    <collision><geometry><box size="0.05 0.05 0.02"/></geometry></collision>
+    <xacro:box_inertia m="0.05" x="0.05" y="0.05" z="0.02"/>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0 0 ${base_height + 0.01}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ============== GNSS RTK DUAL-ANTENNA ============== -->
+  <!--
+    Deux antennes pour dual-antenna heading :
+      gps_front_link : coin avant-droit du toit, publie /navsat_front (aussi alias /navsat)
+      gps_rear_link  : coin arrière-gauche du toit, publie /navsat_rear
+  -->
+  <link name="gps_front_link">
+    <visual>
+      <geometry><box size="0.06 0.06 0.03"/></geometry>
+      <material name="blue"/>
+    </visual>
+    <collision><geometry><box size="0.06 0.06 0.03"/></geometry></collision>
+    <xacro:box_inertia m="0.1" x="0.06" y="0.06" z="0.03"/>
+  </link>
+  <joint name="gps_front_joint" type="fixed">
+    <parent link="payload_platform"/>
+    <child link="gps_front_link"/>
+    <!-- Coin avant-droit du toit -->
+    <origin xyz="${payload_length/2 - 0.08} ${-payload_width/2 + 0.08} ${payload_height + 0.02}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="gps_rear_link">
+    <visual>
+      <geometry><box size="0.06 0.06 0.03"/></geometry>
+      <material name="blue"/>
+    </visual>
+    <collision><geometry><box size="0.06 0.06 0.03"/></geometry></collision>
+    <xacro:box_inertia m="0.1" x="0.06" y="0.06" z="0.03"/>
+  </link>
+  <joint name="gps_rear_joint" type="fixed">
+    <parent link="payload_platform"/>
+    <child link="gps_rear_link"/>
+    <!-- Coin arrière-gauche du toit -->
+    <origin xyz="${-payload_length/2 + 0.08} ${payload_width/2 - 0.08} ${payload_height + 0.02}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ============== PLUGINS GAZEBO HARMONIC (gz sim) ============== -->
+  <!--
+    Choix d'architecture pour l'entraînement :
+    gz::sim::systems::DiffDrive ne pilote qu'une paire de roues (un joint
+    gauche, un joint droit). Pour conserver le comportement skid-steer 4
+    roues sans complexifier la pile, on commande uniquement les roues avant
+    via DiffDrive sur /cmd_vel. Les roues arrière restent passives
+    (joints "continuous", faible frottement) et tournent par contact au
+    sol. C'est suffisant pour la navigation Nav2 + analyse de
+    traversabilité ; un vrai contrôleur 4x4 nécessiterait ros2_control.
+  -->
+  <gazebo>
+    <!-- DiffDrive avant : commande les roues avant, publie odom + TF -->
+    <plugin filename="gz-sim-diff-drive-system"
+            name="gz::sim::systems::DiffDrive">
+      <left_joint>front_left_wheel_joint</left_joint>
+      <right_joint>front_right_wheel_joint</right_joint>
+      <wheel_separation>${2*wheel_yoff}</wheel_separation>
+      <wheel_radius>${wheel_radius}</wheel_radius>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <max_linear_acceleration>2.0</max_linear_acceleration>
+      <topic>cmd_vel</topic>
+      <odom_topic>odom</odom_topic>
+      <tf_topic>tf</tf_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_footprint</child_frame_id>
+    </plugin>
+
+    <!-- Note : on n'utilise PAS de 2e DiffDrive sur les roues arrière.
+         Deux DiffDrive sur le même /cmd_vel se court-circuitent et annulent
+         la consigne angulaire. À la place, les roues arrière sont quasi
+         "free wheels" (friction très faible) pour permettre la rotation
+         skid-steer sans bloquer le robot. -->
+
+    <!-- Publication de l'état des joints (utile pour TF des roues) -->
+    <plugin filename="gz-sim-joint-state-publisher-system"
+            name="gz::sim::systems::JointStatePublisher">
+      <topic>joint_states</topic>
+      <joint_name>front_left_wheel_joint</joint_name>
+      <joint_name>front_right_wheel_joint</joint_name>
+      <joint_name>rear_left_wheel_joint</joint_name>
+      <joint_name>rear_right_wheel_joint</joint_name>
+    </plugin>
+  </gazebo>
+
+  <!--
+    LiDAR 3D principal : gpu_lidar 16 couches verticales, 360° horizontal.
+    Choix /scan : on conserve le topic historique 'scan' (au lieu d'introduire
+    /scan_3d) pour ne pas modifier nav2_params.yaml. Gazebo Harmonic publie
+    un gz.msgs.LaserScan multi-rings ; le pont ros_gz_bridge le convertit en
+    sensor_msgs/LaserScan en sélectionnant le ring horizontal médian, ce qui
+    suffit aux costmaps Nav2 existants.
+  -->
+  <gazebo reference="lidar_main_link">
+    <sensor name="lidar_main_sensor" type="gpu_lidar">
+      <pose>0 0 0 0 0 0</pose>
+      <topic>scan</topic>
+      <gz_frame_id>lidar_main_link</gz_frame_id>
+      <update_rate>15</update_rate>
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>720</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.1415</min_angle>
+            <max_angle>3.1415</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>16</samples>
+            <resolution>1</resolution>
+            <min_angle>-0.26</min_angle>
+            <max_angle>0.26</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>0.20</min>
+          <max>30.0</max>
+          <resolution>0.02</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- LiDAR sécurité AVANT : 2D, 180°, 5 m -->
+  <gazebo reference="lidar_front_link">
+    <sensor name="lidar_front_sensor" type="gpu_lidar">
+      <pose>0 0 0 0 0 0</pose>
+      <topic>scan_front</topic>
+      <gz_frame_id>lidar_front_link</gz_frame_id>
+      <update_rate>10</update_rate>
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-1.5708</min_angle>
+            <max_angle>1.5708</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>0.05</min>
+          <max>5.0</max>
+          <resolution>0.02</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- LiDAR sécurité ARRIÈRE : 2D, 180°, 5 m (link déjà retourné en yaw=pi) -->
+  <gazebo reference="lidar_rear_link">
+    <sensor name="lidar_rear_sensor" type="gpu_lidar">
+      <pose>0 0 0 0 0 0</pose>
+      <topic>scan_rear</topic>
+      <gz_frame_id>lidar_rear_link</gz_frame_id>
+      <update_rate>10</update_rate>
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-1.5708</min_angle>
+            <max_angle>1.5708</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>0.05</min>
+          <max>5.0</max>
+          <resolution>0.02</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!--
+    CAMÉRAS : visuelles uniquement (pas de bridge ROS pour l'instant).
+    320x240, 30 Hz, FOV horizontal ~1.3 rad.
+  -->
+  <gazebo reference="camera_front_link">
+    <sensor name="camera_front_sensor" type="camera">
+      <topic>cam_front/image_raw</topic>
+      <gz_frame_id>camera_front_link</gz_frame_id>
+      <update_rate>30</update_rate>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <camera>
+        <horizontal_fov>1.30</horizontal_fov>
+        <image><width>320</width><height>240</height><format>R8G8B8</format></image>
+        <clip><near>0.05</near><far>50.0</far></clip>
+      </camera>
+    </sensor>
+  </gazebo>
+  <gazebo reference="camera_left_link">
+    <sensor name="camera_left_sensor" type="camera">
+      <topic>cam_left/image_raw</topic>
+      <gz_frame_id>camera_left_link</gz_frame_id>
+      <update_rate>30</update_rate>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <camera>
+        <horizontal_fov>1.30</horizontal_fov>
+        <image><width>320</width><height>240</height><format>R8G8B8</format></image>
+        <clip><near>0.05</near><far>50.0</far></clip>
+      </camera>
+    </sensor>
+  </gazebo>
+  <gazebo reference="camera_right_link">
+    <sensor name="camera_right_sensor" type="camera">
+      <topic>cam_right/image_raw</topic>
+      <gz_frame_id>camera_right_link</gz_frame_id>
+      <update_rate>30</update_rate>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <camera>
+        <horizontal_fov>1.30</horizontal_fov>
+        <image><width>320</width><height>240</height><format>R8G8B8</format></image>
+        <clip><near>0.05</near><far>50.0</far></clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  <!-- Capteur IMU publié sur /imu -->
+  <gazebo reference="imu_link">
+    <sensor name="imu_sensor" type="imu">
+      <topic>imu</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <always_on>true</always_on>
+      <update_rate>100</update_rate>
+    </sensor>
+  </gazebo>
+
+  <!--
+    GNSS DUAL : antenne avant publiée sur /navsat (alias rétro-compat),
+    antenne arrière publiée sur /navsat_rear (heading dual-antenna).
+  -->
+  <gazebo reference="gps_front_link">
+    <sensor name="navsat_front_sensor" type="navsat">
+      <topic>navsat</topic>
+      <gz_frame_id>gps_front_link</gz_frame_id>
+      <always_on>true</always_on>
+      <update_rate>5</update_rate>
+    </sensor>
+  </gazebo>
+  <gazebo reference="gps_rear_link">
+    <sensor name="navsat_rear_sensor" type="navsat">
+      <topic>navsat_rear</topic>
+      <gz_frame_id>gps_rear_link</gz_frame_id>
+      <always_on>true</always_on>
+      <update_rate>5</update_rate>
+    </sensor>
+  </gazebo>
+
+</robot>
