@@ -1,72 +1,105 @@
-# CRUNCH UTT Innovation - Simulation UGV autonome hors-route
+# CRUNCH UTT Innovation - Simulation d'UGV autonome hors-route
 
-Projet ROS 2 realise dans le cadre de **CRUNCH UTT Innovation**.  
-L'objectif est de simuler un vehicule terrestre autonome, ou UGV, capable de transporter une charge utile dans un environnement hors-route en choisissant un chemin praticable, pas seulement le chemin le plus court.
+Projet ROS 2 réalisé dans le cadre de **CRUNCH UTT Innovation**.
 
-Le projet combine **ROS 2 Jazzy**, **Gazebo Harmonic**, **Nav2**, **RViz** et un analyseur de traversabilite maison. Il permet de lancer des scenarios fixes ou aleatoires depuis une interface web locale, puis d'observer la mission dans Gazebo et RViz.
+L'objectif est de simuler un **véhicule terrestre autonome** (*Unmanned Ground Vehicle*, UGV) capable de transporter une charge utile dans un environnement hors-route. Le robot ne cherche pas seulement le chemin le plus court : il choisit une trajectoire praticable en tenant compte des obstacles, de la pente, de la boue, de l'eau, de la rugosité du terrain et du coût énergétique.
 
-## Fonctionnalites
+Le projet s'appuie sur **ROS 2 Jazzy**, **Gazebo Harmonic**, **Nav2**, **RViz** et un analyseur de traversabilité développé pour cette simulation.
 
-- Simulation physique d'un UGV skid-steer dans Gazebo.
-- Scenarios hors-route : terrain facile, foret, roches, montagne, boue, mixte et chemin bloque.
-- Generation de scenarios aleatoires avec fichier `.world` Gazebo et description JSON.
-- Analyse de traversabilite publiee sur `/traversability_grid`.
-- Navigation Nav2 avec costmaps, planner global et controleur local.
-- Capteurs simules : LiDAR principal, LiDARs avant/arriere, IMU, GNSS, odometrie roues et cameras visuelles.
-- Dashboard web local pour generer, lancer et stopper une mission.
-- Rapport court disponible dans `rapport/`.
+## Vue d'ensemble
 
-## Architecture
+Le système permet de :
+
+- simuler un UGV skid-steer dans Gazebo ;
+- lancer des scénarios hors-route fixes ou aléatoires ;
+- générer une carte de traversabilité dynamique ;
+- planifier une trajectoire avec Nav2 ;
+- visualiser la mission dans Gazebo et RViz ;
+- piloter les lancements depuis un dashboard web local ;
+- comparer plusieurs stratégies de chemin avec les outils de benchmark.
+
+## Fonctionnalités
+
+| Fonctionnalité | Description |
+|---|---|
+| Simulation Gazebo | Mondes physiques, obstacles, capteurs et dynamique du véhicule |
+| Navigation Nav2 | Planification globale, contrôle local, costmaps et comportement autonome |
+| Analyse de traversabilité | Carte de coût publiée sur `/traversability_grid` |
+| Scénarios fixes | `easy_terrain`, `forest`, `rocky`, `mountain`, `muddy`, `mixed`, `blocked` |
+| Scénarios aléatoires | Génération de mondes `.world` et de descriptions JSON |
+| Dashboard web | Génération, lancement, arrêt et suivi de mission depuis le navigateur |
+| Visualisation | Gazebo pour la simulation, RViz pour TF, LiDAR, costmaps et trajectoires |
+
+## Architecture du projet
 
 ```text
 ros2_offroad_ugv_ws/
 ├── src/
-│   ├── ugv_description/          # Modele robot URDF/Xacro et RViz simple
-│   ├── ugv_gazebo/               # Mondes Gazebo, spawn du robot et bridge ROS/Gazebo
-│   ├── ugv_navigation/           # Configuration Nav2, RViz mission et launch principal
-│   ├── traversability_analyzer/  # Carte de cout terrain et analyse des capteurs
-│   └── ugv_supervisor/           # Dashboard web, envoi de but, superviseur et outils
-├── scripts/                      # Scripts de lancement et benchmark
-├── benchmark/                    # Resultats et figures de benchmark
-├── rapport/                      # Rapport de presentation du projet
+│   ├── ugv_description/
+│   │   └── Modèle URDF/Xacro du robot et configuration RViz simple
+│   ├── ugv_gazebo/
+│   │   └── Mondes Gazebo, spawn du robot et bridge ROS/Gazebo
+│   ├── ugv_navigation/
+│   │   └── Configuration Nav2, RViz mission et launch principal
+│   ├── traversability_analyzer/
+│   │   └── Analyse terrain et publication des cartes de coût
+│   └── ugv_supervisor/
+│       └── Dashboard web, superviseur, génération de scénarios et envoi de but
+├── scripts/
+│   └── Scripts de lancement et de benchmark
+├── benchmark/
+│   └── Résultats CSV et figures
+├── install_ros2_wsl.sh
 └── README.md
 ```
 
-Les dossiers `build/`, `install/` et `log/` sont generes localement par `colcon` et ne sont pas versionnes.
+Les dossiers `build/`, `install/` et `log/` sont générés localement par `colcon`. Ils sont volontairement ignorés par Git.
 
 ## Fonctionnement de la simulation
 
-Le launch principal `ugv_navigation/full_mission.launch.py` demarre toute la pile :
+Le lancement principal est défini dans :
+
+```text
+src/ugv_navigation/launch/full_mission.launch.py
+```
+
+Il démarre toute la pile :
 
 1. Gazebo charge le monde choisi.
-2. L'UGV est spawne au point de depart, proche de `(-8, -8)`.
-3. `robot_state_publisher` publie le modele et les frames TF.
-4. `ros_gz_bridge` expose les topics Gazebo en ROS 2.
-5. `traversability_analyzer` calcule la carte de risque terrain.
-6. Nav2 planifie et controle le deplacement.
+2. L'UGV est placé au point de départ, proche de `(-8, -8)`.
+3. `robot_state_publisher` publie le modèle du robot et les frames TF.
+4. `ros_gz_bridge` convertit les topics Gazebo vers ROS 2.
+5. `traversability_analyzer` calcule la carte de risque du terrain.
+6. Nav2 planifie et contrôle le déplacement.
 7. RViz affiche le robot, les scans LiDAR, les costmaps et le plan.
-8. `goal_sender` envoie automatiquement le but vers `(8, 8)`.
+8. `goal_sender` envoie automatiquement l'objectif vers `(8, 8)`.
 
-La carte `/traversability_grid` encode les zones dangereuses : pente, eau, boue, obstacles, rugosite et cout energetique. Nav2 l'utilise comme couche statique dans le costmap global.
+La carte `/traversability_grid` encode les zones dangereuses ou coûteuses. Elle est utilisée comme couche statique dans le costmap global de Nav2.
 
-## Capteurs simules
+## Capteurs simulés
 
-| Capteur | Topic ROS 2 | Role |
+| Capteur | Topic ROS 2 | Rôle |
 |---|---|---|
-| LiDAR principal | `/scan` | Detection d'obstacles et costmaps Nav2 |
-| LiDAR avant | `/scan_front` | Securite courte portee devant le robot |
-| LiDAR arriere | `/scan_rear` | Securite courte portee derriere le robot |
-| IMU | `/imu` | Inclinaison, stabilite et future fusion d'etat |
-| GNSS avant | `/navsat`, `/gps/fix` | Position globale simulee |
-| GNSS arriere | `/navsat_rear` | Base pour un futur cap dual-antenna |
-| Odometrie | `/odom` | Position locale et retour de mouvement |
-| Cameras | `cam_*/image_raw` cote Gazebo | Perception visuelle future |
+| LiDAR principal | `/scan` | Détection d'obstacles et alimentation des costmaps Nav2 |
+| LiDAR avant | `/scan_front` | Sécurité courte portée devant le robot |
+| LiDAR arrière | `/scan_rear` | Sécurité courte portée derrière le robot |
+| IMU | `/imu` | Inclinaison, stabilité et future fusion d'état |
+| GNSS avant | `/navsat`, `/gps/fix` | Position globale simulée |
+| GNSS arrière | `/navsat_rear` | Base pour un futur cap dual-antenna |
+| Odométrie | `/odom` | Position locale et retour de mouvement |
+| Caméras | `cam_*/image_raw` côté Gazebo | Perception visuelle future |
 
-## Prerequis
+## Prérequis
 
-Le projet est prevu pour **Ubuntu 24.04 / ROS 2 Jazzy**. Sous Windows, utiliser **WSL2**.
+Configuration recommandée :
 
-Paquets principaux :
+- Ubuntu 24.04 ou WSL2 sous Windows ;
+- ROS 2 Jazzy ;
+- Gazebo Harmonic ;
+- Python 3 ;
+- `colcon`, `pytest`, `numpy`, `xterm`.
+
+Installation des paquets principaux :
 
 ```bash
 sudo apt update
@@ -85,7 +118,7 @@ sudo apt install -y \
   python3-colcon-common-extensions
 ```
 
-Un script d'aide est fourni :
+Un script d'aide est également fourni :
 
 ```bash
 chmod +x install_ros2_wsl.sh
@@ -93,8 +126,6 @@ chmod +x install_ros2_wsl.sh
 ```
 
 ## Installation locale
-
-Depuis un terminal WSL ou Ubuntu :
 
 ```bash
 git clone https://github.com/aminssutt/crunchUTT.git
@@ -105,14 +136,14 @@ colcon build --symlink-install
 source install/setup.bash
 ```
 
-Si le workspace est place ailleurs ou si le dashboard ne detecte pas le bon chemin :
+Si le workspace est placé ailleurs ou si le dashboard ne détecte pas le bon chemin :
 
 ```bash
 export UGV_WORKSPACE="$PWD"
 export UGV_ROS_SETUP=/opt/ros/jazzy/setup.bash
 ```
 
-## Lancer une mission complete
+## Lancer une mission complète
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -121,9 +152,9 @@ source install/setup.bash
 ros2 launch ugv_navigation full_mission.launch.py scenario:=mountain
 ```
 
-Scenarios disponibles :
+Scénarios disponibles :
 
-```bash
+```text
 easy_terrain
 forest
 rocky
@@ -133,7 +164,7 @@ mixed
 blocked
 ```
 
-Exemples :
+Exemples utiles :
 
 ```bash
 ros2 launch ugv_navigation full_mission.launch.py scenario:=forest
@@ -143,7 +174,7 @@ ros2 launch ugv_navigation full_mission.launch.py scenario:=mountain record:=fal
 
 ## Lancer le dashboard web
 
-Le dashboard local permet de choisir une carte, generer un scenario aleatoire, lancer Gazebo/RViz et stopper la mission.
+Le dashboard local permet de choisir une carte, générer un scénario aléatoire, lancer Gazebo/RViz et stopper la mission.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -158,7 +189,7 @@ Puis ouvrir :
 http://127.0.0.1:8765
 ```
 
-Sous Windows, lancer cette commande depuis WSL. Le navigateur Windows peut ensuite ouvrir la page locale.
+Sous Windows, il est conseillé de lancer cette commande depuis WSL. Le navigateur Windows peut ensuite ouvrir la page locale.
 
 ## Tests
 
@@ -171,38 +202,38 @@ python3 -m pytest src/ugv_supervisor/test -q
 
 ## Benchmark
 
-Le dossier `benchmark/` contient des resultats CSV et quelques figures. Le script principal est :
+Le dossier `benchmark/` contient des résultats CSV et plusieurs figures.
+
+Exemple :
 
 ```bash
 python3 scripts/run_benchmark.py --scenarios mountain_random --seeds 0,1,2
 ```
 
-## Rapport
+## Évolutions futures
 
-Un rapport court en francais est fourni :
-
-```text
-rapport/rapport_simulation_ugv.md
-```
-
-Il presente le fonctionnement de la simulation, les capteurs prevus et les evolutions possibles.
-
-## Evolutions futures
-
-- Fusion odometrie, IMU et GNSS avec `robot_localization`.
-- Heightmaps Gazebo pour des pentes plus realistes.
-- Exploitation du LiDAR 3D en carte d'elevation ou `grid_map`.
-- Bridge ROS 2 des cameras et segmentation visuelle du terrain.
-- Controle 4 roues motrices via `ros2_control`.
-- Dashboard plus avance avec WebSocket ou FastAPI.
+- Fusionner odométrie, IMU et GNSS avec `robot_localization`.
+- Utiliser des heightmaps Gazebo pour des pentes plus réalistes.
+- Exploiter le LiDAR 3D pour construire une carte d'élévation.
+- Brancher les caméras sur ROS 2 et ajouter une segmentation visuelle du terrain.
+- Remplacer la traction simplifiée par un contrôle quatre roues motrices via `ros2_control`.
+- Améliorer le dashboard avec WebSocket, FastAPI ou une interface plus complète.
 
 ## Conventions de code
 
-- Les packages ROS sont separes par responsabilite.
+- Les packages ROS sont séparés par responsabilité.
 - Les chemins locaux doivent passer par `ugv_supervisor.paths`.
-- Les dossiers generes par `colcon` ne doivent pas etre commit.
-- Les scripts de lancement evitent les chaines shell construites depuis des entrees HTTP.
-- Les tests Python sont places dans `src/ugv_supervisor/test`.
+- Les dossiers générés par `colcon` ne doivent pas être versionnés.
+- Les scripts de lancement évitent les chaînes shell construites depuis des entrées HTTP.
+- Les tests Python sont placés dans `src/ugv_supervisor/test`.
+
+## Vidéo de démonstration
+
+Une vidéo de démonstration pourra être ajoutée ici.
+
+```markdown
+[Voir la démonstration](LIEN_DE_LA_VIDEO)
+```
 
 ## Licence
 
